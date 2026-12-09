@@ -26,6 +26,8 @@ jobs:
       SES_REGION: ${{ secrets.SES_REGION }}
       SES_ACCESS_KEY_ID: ${{ secrets.SES_ACCESS_KEY_ID }}
       SES_SECRET_ACCESS_KEY: ${{ secrets.SES_SECRET_ACCESS_KEY }}
+      SES_AWS_ACCOUNT_ID: ${{ secrets.SES_AWS_ACCOUNT_ID }}
+      SES_SNS_TOPIC_ARN: ${{ secrets.SES_SNS_TOPIC_ARN }}
       QSTASH_URL: ${{ secrets.QSTASH_URL }}
       QSTASH_TOKEN: ${{ secrets.QSTASH_TOKEN }}
       QSTASH_CURRENT_SIGNING_KEY: ${{ secrets.QSTASH_CURRENT_SIGNING_KEY }}
@@ -45,7 +47,7 @@ jobs:
         run: |
           python3 - <<'PY' > secrets.json
           import json, os
-          names = ["EMAIL_FROM", "SES_REGION", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "QSTASH_URL", "QSTASH_TOKEN",
+          names = ["EMAIL_FROM", "SES_REGION", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY", "SES_AWS_ACCOUNT_ID", "SES_SNS_TOPIC_ARN", "QSTASH_URL", "QSTASH_TOKEN",
                    "QSTASH_CURRENT_SIGNING_KEY", "QSTASH_NEXT_SIGNING_KEY", "SENDING_ENABLED"]
           print(json.dumps({n: os.environ[n] for n in names if os.environ.get(n)}))
           PY
