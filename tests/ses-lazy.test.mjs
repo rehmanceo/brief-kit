@@ -10,6 +10,7 @@ import * as sdk from "@aws-sdk/client-sesv2";
 const source = readFileSync(new URL("../lib/ses.js", import.meta.url), "utf8");
 let server;
 const requests = [];
+let associations = 0;
 
 before(async () => {
 	for (const key of ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE"]) delete process.env[key];
@@ -27,7 +28,14 @@ before(async () => {
 			else if (request.method === "POST" && ["/v2/email/configuration-sets", "/v2/email/tenants"].includes(request.url) && /tag-check/.test(body)) response.end("{}");
 			else if (request.method === "POST" && request.url === "/v2/email/identities" && /tag-check/.test(body)) response.end("{}");
 			else if (request.method === "GET" && request.url === "/v2/email/tenants/mc-tag-check") response.end(JSON.stringify({ Tenant: { TenantArn: "arn:aws:ses:eu-west-1:111122223333:tenant/mc-tag-check/test" } }));
-			else if (request.url === "/v2/email/outbound-emails") response.end(JSON.stringify({ MessageId: "ses-123" }));
+			else if (request.method === "POST" && request.url === "/v2/email/tenants/resources") {
+				associations += 1;
+				if (associations < 3) {
+					response.statusCode = 404;
+					response.setHeader("x-amzn-errortype", "NotFoundException");
+					response.end(JSON.stringify({ message: "Identity <new.example.com> does not exist" }));
+				} else response.end("{}");
+			} else if (request.url === "/v2/email/outbound-emails") response.end(JSON.stringify({ MessageId: "ses-123" }));
 			else {
 				response.statusCode = 404;
 				response.end(JSON.stringify({ message: "nothing here" }));
@@ -68,6 +76,13 @@ describe("lib/ses.js and the AWS SDK", () => {
 		assert.equal(identity.verified, true);
 		assert.deepEqual(identity.records[0], { purpose: "dkim", type: "CNAME", name: "abc._domainkey.example.com", value: "abc.dkim.amazonses.com" });
 		assert.equal(requests.at(-1).url, "/v2/email/identities/example.com");
+	});
+
+	test("attaching a new identity to its tenant waits out SES's \"does not exist\" and then goes through", async () => {
+		const ses = await import("../lib/ses.js");
+		await ses.associateTenantResources("mc-tag-check", { identities: ["new.example.com"] });
+		assert.equal(associations, 3);
+		assert.equal(requests.at(-1).body.ResourceArn, "arn:aws:ses:eu-west-1:111122223333:identity/new.example.com");
 	});
 
 	test("a send is a POST of the message in the shape SES takes", async () => {
