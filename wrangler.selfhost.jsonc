@@ -1,0 +1,63 @@
+// Self-hosted deploy of this repository to one Cloudflare account (no FLOCKSTACK_CLOUD: no plans, no limits).
+// The account comes from CLOUDFLARE_ACCOUNT_ID, set by .github/workflows/deploy.yml. wrangler.jsonc is FlockStack Cloud's own and stays untouched.
+{
+	"name": "flockstack",
+	"main": ".worker/worker-entry.js",
+	"no_bundle": true,
+	"build": {
+		"command": "node scripts/bundle-worker.mjs"
+	},
+	"compatibility_date": "2026-09-01",
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"workers_dev": true,
+	"triggers": {
+		"crons": [
+			"0 * * * *",
+			"30 6 * * *"
+		]
+	},
+	"preview_urls": false,
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": false,
+	"version_metadata": {
+		"binding": "CF_VERSION_METADATA"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "flockstack",
+			"database_id": "58eaef7a-331f-4b4a-bd91-70bbae4bd0b9",
+			"migrations_dir": "migrations"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "IMAGES",
+			"bucket_name": "flockstack-images"
+		},
+		{
+			"binding": "FILES",
+			"bucket_name": "flockstack-files"
+		},
+		{
+			"binding": "EXPORTS",
+			"bucket_name": "flockstack-exports"
+		}
+	],
+	"ai": {
+		"binding": "AI"
+	},
+	"vars": {
+		"IMAGES_STORAGE": "r2"
+	},
+	"$schema": "node_modules/wrangler/config-schema.json"
+}
