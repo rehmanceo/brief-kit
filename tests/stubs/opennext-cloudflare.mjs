@@ -70,6 +70,10 @@ export function setImagesBound(value) {
 	hasImages = value;
 }
 
+// The send_email binding, or null: a Worker without it.
+let emailBinding = null;
+export function setEmailBinding(value) { emailBinding = value; }
+
 export async function getCloudflareContext() {
-	return { env: { ...(hasFiles && { FILES: bucket }), ...(hasImages && { IMAGES: imagesBucket }), ...(ai && { AI: ai }), ...(collaborationStorage && { COLLABORATION_STORAGE: collaborationStorage }) }, cf };
+	return { env: { ...(hasFiles && { FILES: bucket }), ...(hasImages && { IMAGES: imagesBucket }), ...(ai && { AI: ai }), ...(emailBinding && { EMAIL: emailBinding }), ...(collaborationStorage && { COLLABORATION_STORAGE: collaborationStorage }) }, cf };
 }

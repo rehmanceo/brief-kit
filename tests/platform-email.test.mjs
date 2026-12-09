@@ -123,6 +123,34 @@ describe("FlockStack Cloud", () => {
 	});
 });
 
+describe("Cloudflare Email Service", () => {
+	test("PLATFORM_EMAIL_PROVIDER=cloudflare sends codes and alerts through the send_email binding, never Resend, SES or the customers' provider", async () => {
+		const { setEmailBinding } = await import("./stubs/opennext-cloudflare.mjs");
+		const calls = [];
+		setEmailBinding({ send: async (message) => { calls.push(message); return { messageId: "m1" }; } });
+		const before = counts();
+		try {
+			await withEnv({ ...SELF_HOSTED, PLATFORM_EMAIL_PROVIDER: "cloudflare", ALLOWED_EMAILS: "cf@example.com" }, async () => {
+				assert.equal(m.platform.canSendPlatformEmail(), true);
+				assert.deepEqual(await requestCode("cf@example.com"), { email: "cf@example.com" });
+			});
+			assert.deepEqual(added(before), { resend: 0, ses: 0, postshiba: 0, customer: 0 });
+			assert.equal(calls.length, 1);
+			assert.deepEqual([calls[0].to, calls[0].from], ["cf@example.com", { email: "login@mail.selfhost.dev", name: "FlockStack" }]);
+			assert.match(calls[0].subject, CODE_SUBJECT);
+
+			setEmailBinding(null);
+			await withEnv({ ...SELF_HOSTED, PLATFORM_EMAIL_PROVIDER: "cloudflare", ALLOWED_EMAILS: "cf2@example.com" }, async () => {
+				const { result, logged } = await capturingErrors(() => requestCode("cf2@example.com"));
+				assert.equal(result.error, "Couldn't send the code. Try again in a minute.");
+				assert.match(logged, /no EMAIL send_email binding/);
+			});
+		} finally {
+			setEmailBinding(null);
+		}
+	});
+});
+
 describe("self-hosted server", () => {
 	test("with RESEND_API_KEY, Resend sends them from EMAIL_FROM", async () => {
 		const before = counts();
