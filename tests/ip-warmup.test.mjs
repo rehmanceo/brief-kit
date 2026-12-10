@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import mongoose from "@/lib/docdb";
 import { activate, platformEmails, signIn, startTestApp } from "./helpers/app.mjs";
-import { associateTenantResources, calls as sesCalls, leaseIp, sent, state as ses } from "./stubs/ses.mjs";
+import { associateTenantResources, calls as sesCalls, createDomainIdentity, leaseIp, sent, state as ses } from "./stubs/ses.mjs";
 import { IP_WARMUP, getShareForDay, getWarmupSchedule, isRoutedToDedicatedIp, judgeWarmupStep, pickConfigurationSet } from "../lib/ip-warmup-rules.js";
 import { WATCH } from "../lib/config.js";
 
@@ -212,6 +212,7 @@ describe("sending", () => {
 	test("each email takes one of the account's two configuration sets by its id: the IP's share through the pool, the rest shared, and a retry the same", async () => {
 		const user = await warmingAccount("send-split");
 		const current = await account(user);
+		await createDomainIdentity("news.example.org", { configurationSet: "unused", mailFromDomain: "bounce.news.example.org" });
 		await associateTenantResources(current.ses.tenantName, { identities: ["news.example.org"] });
 		await m.Account.updateOne({ _id: user.accountId }, { $set: { "ses.ipWarmup.share": 35, "ses.ipWarmup.day": 22 } });
 		const dedicatedSet = current.ses.dedicatedConfigurationSet;
@@ -233,6 +234,7 @@ describe("sending", () => {
 	test("an email the IP's set refuses, as when the IP is taken away mid-batch, goes out through shared IPs instead", async () => {
 		const user = await warmingAccount("send-fallback");
 		const current = await account(user);
+		await createDomainIdentity("news.example.org", { configurationSet: "unused", mailFromDomain: "bounce.news.example.org" });
 		await associateTenantResources(current.ses.tenantName, { identities: ["news.example.org"] });
 		await m.Account.updateOne({ _id: user.accountId }, { $set: { "ses.ipWarmup.completedAt": new Date(), "ses.ipWarmup.share": 100 } });
 		const id = new mongoose.Types.ObjectId();
@@ -249,6 +251,7 @@ describe("sending", () => {
 		const user = await signIn("send-plain@example.com");
 		await activate(user, { plan: "pro" });
 		const current = await provider.ensureTenant(await account(user));
+		await createDomainIdentity("news.example.org", { configurationSet: "unused", mailFromDomain: "bounce.news.example.org" });
 		await associateTenantResources(current.tenantName, { identities: ["news.example.org"] });
 		const before = sent.length;
 		await send(user, new mongoose.Types.ObjectId());

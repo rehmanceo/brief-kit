@@ -247,6 +247,16 @@ describe("from addresses", () => {
 });
 
 describe("own domains", () => {
+	test("the first domain of an account with no tenant yet is added, and attached once SES has its identity", async () => {
+		const user = await signIn("first-domain@example.com");
+		await activate(user);
+		assert.equal((await m.Account.findById(user.accountId).lean()).ses?.provisionedAt, undefined);
+		const result = await as(user, () => m.domains.addDomainAction(null, form({ domain: "first-mail.com", sendingOnly: "on" })));
+		assert.deepEqual(result, { ok: true, domain: "first-mail.com" });
+		assert.ok((await m.Account.findById(user.accountId).lean()).ses.provisionedAt);
+		assert.ok(state.associations.get(`mc-${user.accountId}`).has("identity/first-mail.com"));
+	});
+
 	test("adding a domain creates its identity in the tenant, with DKIM, a return path and an archive subdomain", async () => {
 		const user = await customer("owner@example.com", "owner-news");
 		const result = await as(user, () => m.domains.addDomainAction(null, form({ domain: "https://Owner-Mail.com/", archiveHost: "" })));

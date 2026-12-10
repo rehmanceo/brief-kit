@@ -79,6 +79,10 @@ export async function createTenant(name, { accountId }) {
 
 export async function associateTenantResources(tenantName, { identities = [], configurationSets = [] }) {
 	call("associateTenantResources", { tenantName, identities, configurationSets });
+	// SES refuses to attach an identity it doesn't have yet.
+	for (const identity of identities) {
+		if (!state.identities.has(identity)) throw Object.assign(new Error(`Identity <${identity}> does not exist`), { name: "NotFoundException" });
+	}
 	const set = state.associations.get(tenantName) ?? new Set();
 	for (const identity of identities) set.add(`identity/${identity}`);
 	for (const name of configurationSets) set.add(`configuration-set/${name}`);
